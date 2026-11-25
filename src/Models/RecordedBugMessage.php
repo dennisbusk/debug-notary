@@ -10,6 +10,10 @@ class RecordedBugMessage extends Model
 {
     protected $fillable = ['recorded_bug_id', 'user_id', 'message', 'is_read', 'attachment_path', 'attachment_type'];
 
+    protected $casts = [
+        'is_read' => 'boolean',
+    ];
+
     protected function userId(): Attribute
     {
         return Attribute::make(

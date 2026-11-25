@@ -4,6 +4,7 @@ namespace Dennisbusk\DebugNotary\Http\Livewire;
 
 use Dennisbusk\DebugNotary\Enums\BugSeverity;
 use Dennisbusk\DebugNotary\Enums\BugStatus;
+use Dennisbusk\DebugNotary\Http\Concerns\AuthorizesDebugNotaryAccess;
 use Dennisbusk\DebugNotary\Models\RecordedBug;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,7 @@ use Livewire\WithPagination;
 
 class BugTable extends Component
 {
+    use AuthorizesDebugNotaryAccess;
     use WithPagination;
 
     #[Url(history: true)]
@@ -45,6 +47,11 @@ class BugTable extends Component
             'clearSelection' => 'clearSelection',
             'toggleSelect' => 'toggleSelect',
         ];
+
+    public function boot(): void
+    {
+        $this->authorizeDebugNotaryAccess();
+    }
 
     public function toggleSelect($bugId)
     {

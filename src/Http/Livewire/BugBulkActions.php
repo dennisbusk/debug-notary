@@ -2,11 +2,14 @@
 
 namespace Dennisbusk\DebugNotary\Http\Livewire;
 
+use Dennisbusk\DebugNotary\Http\Concerns\AuthorizesDebugNotaryAccess;
 use Dennisbusk\DebugNotary\Models\RecordedBug;
 use Livewire\Component;
 
 class BugBulkActions extends Component
 {
+    use AuthorizesDebugNotaryAccess;
+
     public array $selected = [];
 
     public bool $allMatchingSelected = false;
@@ -17,6 +20,11 @@ class BugBulkActions extends Component
         = [
             'selectionUpdated' => 'updateSelection',
         ];
+
+    public function boot(): void
+    {
+        $this->authorizeDebugNotaryAccess();
+    }
 
     public function updateSelection($selected, $allMatchingSelected, $filters)
     {
@@ -59,14 +67,14 @@ class BugBulkActions extends Component
             return;
         }
 
-        RecordedBug::whereIn('id', $this->selected)->delete();
+        $count = RecordedBug::whereIn('id', $this->selected)->delete();
         if (method_exists($this, 'dispatch')) {
             $this->dispatch('bugsDeleted');
         } elseif (method_exists($this, 'emit')) {
             $this->emit('bugsDeleted');
         }
         $this->reset(['selected', 'allMatchingSelected']);
-        session()->flash('message', __('debug-notary::messages.bugs_deleted', ['count' => count($this->selected)]));
+        session()->flash('message', __('debug-notary::messages.bugs_deleted', ['count' => $count]));
     }
 
     public function deleteAllMatching()

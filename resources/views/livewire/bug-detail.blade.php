@@ -105,7 +105,8 @@
                                 @if($bug->formattedEstimate())
                                     <span class="font-semibold">{{ $bug->formattedEstimate() }}</span>
                                     @if($bug->isEstimateAccepted())
-                                        <span class="text-[10px] text-green-600 dark:text-green-400 font-bold flex items-center gap-0.5" title="{{ __('debug-notary::messages.estimate_accepted_binding', ['name' => $bug->estimateAcceptedByName() ?? __('debug-notary::messages.nobody'), 'time' => $bug->estimate_accepted_at?->format('d/m/Y H:i')]) }}">
+                                        <span class="text-[10px] text-green-600 dark:text-green-400 font-bold flex items-center gap-0.5"
+                                              title="{{ __('debug-notary::messages.estimate_accepted_binding', ['name' => $bug->estimateAcceptedByName() ?? __('debug-notary::messages.nobody'), 'time' => $bug->estimate_accepted_at?->format('d/m/Y H:i')]) }}">
                                             <svg class="w-3 h-3 text-green-500 inline" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                                             {{ __('debug-notary::messages.estimate_accepted') }}
                                         </span>
@@ -224,10 +225,10 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <div class="flex items-center gap-1">
                                     <input type="number" min="0" wire:model="estimateHours" placeholder="0" {{ $bug->isEstimateAccepted() ? 'disabled' : '' }}
-                                           class="w-14 px-2 py-1 text-[11px] border rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 disabled:opacity-60 disabled:bg-gray-100 dark:disabled:bg-gray-700 focus:ring-indigo-500 focus:border-indigo-500" />
+                                    class="w-14 px-2 py-1 text-[11px] border rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 disabled:opacity-60 disabled:bg-gray-100 dark:disabled:bg-gray-700 focus:ring-indigo-500 focus:border-indigo-500"/>
                                     <span class="text-xs text-gray-500 font-medium">{{ __('debug-notary::messages.hours') }}</span>
                                     <input type="number" min="0" max="59" wire:model="estimateMinutes" placeholder="0" {{ $bug->isEstimateAccepted() ? 'disabled' : '' }}
-                                           class="w-14 px-2 py-1 text-[11px] border rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 disabled:opacity-60 disabled:bg-gray-100 dark:disabled:bg-gray-700 focus:ring-indigo-500 focus:border-indigo-500" />
+                                    class="w-14 px-2 py-1 text-[11px] border rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 disabled:opacity-60 disabled:bg-gray-100 dark:disabled:bg-gray-700 focus:ring-indigo-500 focus:border-indigo-500"/>
                                     <span class="text-xs text-gray-500 font-medium">{{ __('debug-notary::messages.minutes') }}</span>
                                 </div>
 
@@ -240,13 +241,17 @@
                                         <button type="button" wire:click="acceptEstimate"
                                                 wire:confirm="{{ __('debug-notary::messages.confirm_accept_estimate', ['estimate' => $bug->formattedEstimate()]) }}"
                                                 class="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-[10px] font-bold uppercase tracking-wider transition-colors shadow-sm">
-                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                            </svg>
                                             {{ __('debug-notary::messages.accept_estimate') }}
                                         </button>
                                     @endif
                                 @else
-                                    <div class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-green-50 dark:bg-green-950/40 border border-green-200 dark:border-green-800 text-[11px] text-green-700 dark:text-green-300 font-medium">
-                                        <svg class="w-3.5 h-3.5 text-green-600 dark:text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                                    <div class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-green-50 dark:bg-green-950  border border-green-200 dark:border-green-800 text-[11px] text-green-700 dark:text-green-300 font-medium">
+                                        <svg class="w-3.5 h-3.5 text-green-600 dark:text-green-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
+                                        </svg>
                                         <span>{{ __('debug-notary::messages.estimate_accepted_by', ['name' => $bug->estimateAcceptedByName() ?? __('debug-notary::messages.nobody'), 'time' => $bug->estimate_accepted_at?->format('d/m/Y H:i')]) }}</span>
                                     </div>
                                 @endif
@@ -278,7 +283,8 @@
                 <div class="flex-1 overflow-y-auto p-6 space-y-4 bg-white dark:bg-gray-800" wire:poll.5s>
                     @forelse($bug->messages as $msg)
                         <div class="flex flex-col {{ $msg->user_id && $msg->user_id === auth()->id() ? 'items-end' : 'items-start' }}">
-                            <div class="max-w-[85%] rounded-2xl px-4 py-2 {{ $msg->user_id && $msg->user_id === auth()->id() ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-gray-100 dark:bg-gray-700 dark:text-white rounded-tl-none shadow-sm' }}">
+                            <div
+                                class="max-w-[85%] rounded-2xl px-4 py-2 {{ $msg->user_id && $msg->user_id === auth()->id() ? 'bg-indigo-600 text-white rounded-tr-none' : 'bg-gray-100 dark:bg-gray-700 dark:text-white rounded-tl-none shadow-sm' }}">
                                 @if($msg->message)
                                     <div class="text-sm prose prose-sm dark:prose-invert max-w-none prose-p:leading-relaxed prose-pre:bg-black/20">
                                         {!! \Illuminate\Support\Str::markdown($msg->message) !!}

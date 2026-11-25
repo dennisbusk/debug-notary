@@ -4,6 +4,7 @@ namespace Dennisbusk\DebugNotary\Http\Livewire;
 
 use App\Models\User;
 use Dennisbusk\DebugNotary\Facades\DebugNotary as DebugNotaryFacade;
+use Dennisbusk\DebugNotary\Http\Concerns\AuthorizesDebugNotaryAccess;
 use Dennisbusk\DebugNotary\Jobs\NotifyBugActivityJob;
 use Dennisbusk\DebugNotary\Models\RecordedBug;
 use Livewire\Component;
@@ -11,6 +12,7 @@ use Livewire\WithFileUploads;
 
 class BugDetail extends Component
 {
+    use AuthorizesDebugNotaryAccess;
     use WithFileUploads;
 
     public RecordedBug $bug;
@@ -29,6 +31,11 @@ class BugDetail extends Component
             'attachment' => 'nullable|file|max:10240', // 10MB
         ];
 
+    public function boot(): void
+    {
+        $this->authorizeDebugNotaryAccess();
+    }
+
     public function mount($bugId)
     {
         $this->bug = RecordedBug::with(['user', 'messages.user', 'assignedTo', 'estimateAcceptedBy'])->findOrFail($bugId);
@@ -39,7 +46,9 @@ class BugDetail extends Component
 
     public function sendMessage()
     {
-        if (empty(trim($this->newMessage)) && ! $this->attachment) {
+        $this->validate();
+
+        if (empty(trim((string) $this->newMessage)) && ! $this->attachment) {
             return;
         }
 
@@ -81,7 +90,10 @@ class BugDetail extends Component
         // Marker beskeder fra andre som læst når man åbner siden
         if (auth()->check()) {
             $this->bug->messages()
-                ->where('user_id', '!=', auth()->id())
+                ->where(function ($query) {
+                    $query->where('user_id', '!=', auth()->id())
+                        ->orWhereNull('user_id');
+                })
                 ->where('is_read', false)
                 ->update(['is_read' => true]);
         }

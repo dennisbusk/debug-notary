@@ -5,29 +5,27 @@ namespace Dennisbusk\DebugNotary\Http\Controllers;
 use App\Models\User;
 use Carbon\Carbon;
 use Dennisbusk\DebugNotary\Facades\DebugNotary;
+use Dennisbusk\DebugNotary\Http\Concerns\AuthorizesDebugNotaryAccess;
 use Dennisbusk\DebugNotary\Models\RecordedBug;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class DebugNotaryController extends Controller
 {
+    use AuthorizesDebugNotaryAccess;
+
     public function index(Request $request)
     {
-        if ($gate = config('debug-notary.access_gate')) {
-            Gate::authorize($gate);
-        }
+        $this->authorizeDebugNotaryAccess();
 
         return view('debug-notary::index');
     }
 
     public function show($id)
     {
-        if ($gate = config('debug-notary.access_gate')) {
-            Gate::authorize($gate);
-        }
+        $this->authorizeDebugNotaryAccess();
 
         return view('debug-notary::show', ['id' => $id]);
     }
@@ -35,12 +33,30 @@ class DebugNotaryController extends Controller
     public function storeNotary(Request $request)
     {
         // If it's a JS error logging or manual report via JSON
-        if ($request->isJson() && ($request->input('log_type') === 'javascript' || $request->input('log_type') === 'manual')) {
-            $logType = $request->input('log_type');
-            $message = $request->input('message') ?? 'Log report.';
-            $file = $request->input('file') ?? 'browser';
-            $line = $request->input('line') ?? 0;
-            $severity = $request->input('severity', 'error');
+        if ($request->isJson()) {
+            $data = $request->validate([
+                'log_type' => ['required', 'in:javascript,manual'],
+                'message' => ['nullable', 'string'],
+                'file' => ['nullable', 'string', 'max:2048'],
+                'line' => ['nullable', 'integer', 'min:0'],
+                'severity' => ['nullable', 'string', 'in:'.implode(',', array_keys(RecordedBug::LEVELS))],
+                'url' => ['nullable', 'string', 'max:2048'],
+                'browser_data' => ['nullable', 'array'],
+                'browser_data.stack' => ['nullable', 'string'],
+                'note' => ['nullable', 'string'],
+                'tags' => ['nullable', 'array'],
+                'tags.*' => ['string'],
+                'screenshot' => ['nullable', 'string', 'max:10000000'],
+                'attachment' => ['nullable', 'string', 'max:10000000'],
+                'attachment_name' => ['nullable', 'string', 'max:255'],
+            ]);
+
+            $logType = $data['log_type'];
+            $message = $data['message'] ?? 'Log report.';
+            $file = $data['file'] ?? 'browser';
+            $line = $data['line'] ?? 0;
+            $severity = $data['severity'] ?? 'error';
+            $browserData = $data['browser_data'] ?? [];
             $hash = RecordedBug::generateHash($message, $file, $line);
 
             $bug = RecordedBug::firstOrNew(['hash' => $hash]);
@@ -54,13 +70,22 @@ class DebugNotaryController extends Controller
                 $bug->severity = $severity;
             }
 
-            $userContext = $request->input('user_context') ?? DebugNotary::resolveUserContext();
-            $bug->url = $request->input('url', request()->fullUrl());
+            $userContext = DebugNotary::resolveUserContext();
+            $bug->url = $data['url'] ?? $request->fullUrl();
             $bug->last_seen_at = now();
             $bug->count += 1;
             $bug->user_id = (! empty($userContext['user_id'])) ? $userContext['user_id'] : null;
             $bug->user_role = (! empty($userContext['user_role'])) ? (string) $userContext['user_role'] : null;
-            $bug->browser_data = DebugNotary::maskData($request->input('browser_data', []));
+            $bug->browser_data = DebugNotary::maskData($browserData);
+
+            if (! empty($browserData['stack'])) {
+                $bug->stack_trace = $browserData['stack'];
+            }
+
+            if ($logType === 'manual') {
+                $bug->user_note = $data['note'] ?? null;
+                $bug->tags = $data['tags'] ?? [];
+            }
 
             $bug->updateTrendData();
             $bug->updateSeverity();
@@ -77,15 +102,15 @@ class DebugNotaryController extends Controller
                     'severity' => $severity,
                     'file' => $file,
                     'line' => $line,
-                    'stack_trace' => $request->input('browser_data.stack'),
+                    'stack_trace' => $browserData['stack'] ?? null,
                     'url' => $bug->url,
-                    'screenshot' => $request->input('screenshot'),
-                    'attachment' => $request->input('attachment'),
-                    'attachment_name' => $request->input('attachment_name'),
+                    'screenshot' => $data['screenshot'] ?? null,
+                    'attachment' => $data['attachment'] ?? null,
+                    'attachment_name' => $data['attachment_name'] ?? null,
                     'browser_data' => $bug->browser_data,
                     'user_context' => $userContext,
-                    'note' => $request->input('note'),
-                    'tags' => $request->input('tags', []),
+                    'note' => $data['note'] ?? null,
+                    'tags' => $data['tags'] ?? [],
                 ]);
 
                 if ($centralId) {
@@ -226,9 +251,7 @@ class DebugNotaryController extends Controller
 
     public function updateStatus(Request $request, $id)
     {
-        if ($gate = config('debug-notary.access_gate')) {
-            Gate::authorize($gate);
-        }
+        $this->authorizeDebugNotaryAccess();
 
         $request->validate([
             'status' => 'required|string|in:open,in_progress,pending,resolved,wont_fix',
@@ -264,9 +287,7 @@ class DebugNotaryController extends Controller
 
     public function updateAssignee(Request $request, $id)
     {
-        if ($gate = config('debug-notary.access_gate')) {
-            Gate::authorize($gate);
-        }
+        $this->authorizeDebugNotaryAccess();
 
         $userId = $request->input('assigned_to_id') ?: null;
         $bug = RecordedBug::findOrFail($id);
@@ -297,9 +318,7 @@ class DebugNotaryController extends Controller
 
     public function updateEstimate(Request $request, $id)
     {
-        if ($gate = config('debug-notary.access_gate')) {
-            Gate::authorize($gate);
-        }
+        $this->authorizeDebugNotaryAccess();
 
         $bug = RecordedBug::findOrFail($id);
 
@@ -361,9 +380,7 @@ class DebugNotaryController extends Controller
 
     public function acceptEstimate(Request $request, $id)
     {
-        if ($gate = config('debug-notary.access_gate')) {
-            Gate::authorize($gate);
-        }
+        $this->authorizeDebugNotaryAccess();
 
         $bug = RecordedBug::findOrFail($id);
 
@@ -417,9 +434,7 @@ class DebugNotaryController extends Controller
 
     public function destroy($id)
     {
-        if ($gate = config('debug-notary.access_gate')) {
-            Gate::authorize($gate);
-        }
+        $this->authorizeDebugNotaryAccess();
 
         RecordedBug::findOrFail($id)->delete();
 
@@ -428,9 +443,7 @@ class DebugNotaryController extends Controller
 
     public function bulkDestroy(Request $request)
     {
-        if ($gate = config('debug-notary.access_gate')) {
-            Gate::authorize($gate);
-        }
+        $this->authorizeDebugNotaryAccess();
 
         if ($request->boolean('delete_all')) {
             $search = $request->input('search');
@@ -469,14 +482,12 @@ class DebugNotaryController extends Controller
     {
         $configuredKey = config('debug-notary.api_key') ?: config('debug-notary.central.api_key');
 
-        if (! empty($configuredKey)) {
-            $token = $request->bearerToken()
-                ?? $request->header('X-Notary-Token')
-                ?? $request->header('X-Api-Key');
+        $token = $request->bearerToken()
+            ?? $request->header('X-Notary-Token')
+            ?? $request->header('X-Api-Key');
 
-            if (! $token || ! hash_equals((string) $configuredKey, (string) $token)) {
-                abort(response()->json(['message' => 'Unauthorized'], 401));
-            }
+        if (empty($configuredKey) || ! $token || ! hash_equals((string) $configuredKey, (string) $token)) {
+            abort(response()->json(['message' => 'Unauthorized'], 401));
         }
     }
 
@@ -562,9 +573,7 @@ class DebugNotaryController extends Controller
 
     public function messageAttachment(Request $request, $bugId, $messageId)
     {
-        if ($gate = config('debug-notary.access_gate')) {
-            Gate::authorize($gate);
-        }
+        $this->authorizeDebugNotaryAccess();
 
         $bug = RecordedBug::findOrFail($bugId);
         $message = $bug->messages()->findOrFail($messageId);

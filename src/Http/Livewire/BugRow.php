@@ -3,16 +3,24 @@
 namespace Dennisbusk\DebugNotary\Http\Livewire;
 
 use Dennisbusk\DebugNotary\Enums\BugStatus;
+use Dennisbusk\DebugNotary\Http\Concerns\AuthorizesDebugNotaryAccess;
 use Dennisbusk\DebugNotary\Models\RecordedBug;
 use Livewire\Component;
 
 class BugRow extends Component
 {
+    use AuthorizesDebugNotaryAccess;
+
     public RecordedBug $bug;
 
     public bool $selected = false;
 
     protected $listeners = ['statusUpdated' => '$refresh'];
+
+    public function boot(): void
+    {
+        $this->authorizeDebugNotaryAccess();
+    }
 
     public function mount(RecordedBug $bug, bool $selected = false)
     {
