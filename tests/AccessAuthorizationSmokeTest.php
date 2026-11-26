@@ -1,8 +1,11 @@
 <?php
 
+use Dennisbusk\DebugNotary\Http\Concerns\AuthorizesDebugNotaryAccess;
+use Spatie\Permission\PermissionRegistrar;
+
 require dirname(__DIR__).'/vendor/autoload.php';
 
-if (class_exists(\Spatie\Permission\PermissionRegistrar::class)) {
+if (class_exists(PermissionRegistrar::class)) {
     fwrite(STDOUT, "SKIP: Spatie Permission is installed in this environment.\n");
     exit(0);
 }
@@ -38,7 +41,7 @@ if (! function_exists('abort_unless')) {
 
 $subject = new class
 {
-    use \Dennisbusk\DebugNotary\Http\Concerns\AuthorizesDebugNotaryAccess;
+    use AuthorizesDebugNotaryAccess;
 
     public function authorize(): void
     {
