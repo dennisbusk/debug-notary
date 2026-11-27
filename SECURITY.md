@@ -51,4 +51,12 @@ Ensure you have `php artisan model:prune` running in your scheduler.
 
 ## 🚦 Access Control
 
-Use the `access_gate` in the configuration to restrict who can see the Notary button and the dashboard. It should never be accessible to unauthorized users.
+`access_gate` is the name of a Laravel Gate ability that must approve access to the dashboard, its Livewire actions, and the Notary button. Alternatively, configure an exact allowlist of `user->role->slug` values:
+
+```php
+'allowed_roles' => ['platform_admin', 'developer'],
+```
+
+When `allowed_roles` is `null`, the package uses the configured Gate if present; without a Gate, it requires the Spatie `platform_admin` role and a `null` `tenant_id`. An explicit role list replaces that default role check. When both settings are configured, both must approve; an empty list denies all users, and `enabled => false` disables access regardless of roles or Gate.
+
+These controls do not restrict the separate manual-reporting endpoint or API-key-based synchronization endpoints. Review and secure those integrations according to their own trust model.

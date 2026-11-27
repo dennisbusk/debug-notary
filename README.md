@@ -152,7 +152,8 @@ The configuration file `config/debug-notary.php` allows you to fine-tune the pac
 * `layout`: Custom blade layout for the dashboard (optional).
 * `screenshot_storage`: Storage method for screenshots (`file`, `base64`, or `both`).
 * `register_routes`: Toggle automatic route registration.
-* `access_gate`: Define a Gate to control who sees the button and dashboard.
+* `access_gate`: Laravel Gate ability that must allow access to the button and dashboard.
+* `allowed_roles`: Optional allowlist matched exactly against `user->role->slug`.
 * `prune_days`: Number of days to keep logs before auto-deletion (per log type).
 * `notifications`: Configure Slack webhooks, Email recipients, and rate limiting.
 * `impersonate`: Configuration for the "Log in as user" feature.
@@ -161,7 +162,7 @@ The configuration file `config/debug-notary.php` allows you to fine-tune the pac
 
 #### Access Control
 
-To restrict access to the Debug Notary dashboard or button, define a gate in your `AuthServiceProvider`:
+To restrict access to the Debug Notary dashboard and button, define a gate in your `AuthServiceProvider`:
 
 ```php
 use Illuminate\Support\Facades\Gate;
@@ -176,6 +177,16 @@ Then, update your `config/debug-notary.php`:
 ```php
 'access_gate' => 'view-debug-notary',
 ```
+
+`access_gate` names a Laravel Gate ability; it does not contain a role name. You can instead allow specific role slugs from `user->role->slug`:
+
+```php
+'allowed_roles' => ['platform_admin', 'developer'],
+```
+
+`allowed_roles => null` keeps the default behavior: the configured Gate is used when present; otherwise, access requires the Spatie `platform_admin` role with no tenant. An explicit role list replaces that default role check, and an empty list denies everyone. If both `allowed_roles` and `access_gate` are set, the user must match a role and pass the Gate. `enabled => false` disables access regardless of either setting. The allowlist can also be supplied as a comma-separated `DEBUG_NOTARY_ALLOWED_ROLES` environment variable.
+
+These settings protect the dashboard, its Livewire actions, and visibility of the Notary button. They do not change the separate manual-reporting or API-key-based synchronization routes.
 
 ---
 

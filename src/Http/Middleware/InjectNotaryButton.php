@@ -3,8 +3,8 @@
 namespace Dennisbusk\DebugNotary\Http\Middleware;
 
 use Closure;
+use Dennisbusk\DebugNotary\Support\DebugNotaryAccess;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Gate;
 
 class InjectNotaryButton
 {
@@ -33,21 +33,12 @@ class InjectNotaryButton
 
         $response = $next($request);
 
-        // Check access via Gate if configured
-        if ($gate = config('debug-notary.access_gate')) {
-            try {
-                $userId = auth()->id() ?: 'guest';
-                $hasAccess = cache()->remember("debug-notary-access-{$userId}", 3600, function () use ($gate) {
-                    return Gate::allows($gate);
-                });
-
-                if (! $hasAccess) {
-                    return $response;
-                }
-            } catch (\Exception $e) {
-                // If gate doesn't exist or fails, we don't show it just to be safe
+        try {
+            if (! DebugNotaryAccess::allows()) {
                 return $response;
             }
+        } catch (\Throwable) {
+            return $response;
         }
 
         // Check if it's a Response instance and if it's HTML

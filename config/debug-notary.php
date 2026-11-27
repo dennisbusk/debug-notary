@@ -81,10 +81,18 @@ return [
     'register_routes' => env('DEBUG_NOTARY_REGISTER_ROUTES', true),
 
     /*
-     * Gate-navn eller callback til at kontrollere hvem der kan se Notary-knappen.
-     * Hvis den efterlades som null, vises den for alle hvis 'enabled' er true.
+     * Laravel Gate ability der skal godkende adgang til dashboard og knap.
+     * Hvis null, bruges allowed_roles eller pakkens standardadgang.
      */
     'access_gate' => env('DEBUG_NOTARY_ACCESS_GATE', null),
+
+    /*
+     * Tilladte værdier fra user->role->slug. null bruger standardadgangen,
+     * mens en eksplicit liste erstatter Spatie-standardrollen. En tom liste afviser alle.
+     */
+    'allowed_roles' => env('DEBUG_NOTARY_ALLOWED_ROLES') === null
+        ? null
+        : array_values(array_filter(array_map('trim', explode(',', env('DEBUG_NOTARY_ALLOWED_ROLES'))), fn ($role) => $role !== '')),
 
     /*
      * Hvor mange dage skal logs gemmes før de slettes via prunable trait?
