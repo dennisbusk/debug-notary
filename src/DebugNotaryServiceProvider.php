@@ -6,6 +6,7 @@ use Dennisbusk\DebugNotary\Console\SyncUsersCommand;
 use Dennisbusk\DebugNotary\Console\TestNotaryCommand;
 use Dennisbusk\DebugNotary\Http\Livewire\BugBulkActions;
 use Dennisbusk\DebugNotary\Http\Livewire\BugDetail;
+use Dennisbusk\DebugNotary\Http\Livewire\BugMuteRules;
 use Dennisbusk\DebugNotary\Http\Livewire\BugRow;
 use Dennisbusk\DebugNotary\Http\Livewire\BugTable;
 use Dennisbusk\DebugNotary\Http\Middleware\InjectNotaryButton;
@@ -97,6 +98,7 @@ class DebugNotaryServiceProvider extends ServiceProvider
             Livewire::component('bug-table', BugTable::class);
             Livewire::component('bug-row', BugRow::class);
             Livewire::component('bug-detail', BugDetail::class);
+            Livewire::component('bug-mute-rules', BugMuteRules::class);
             Livewire::component('notary-bulk-actions', BugBulkActions::class);
         }
 

@@ -126,6 +126,8 @@
         </div>
     @endif
 
+    <livewire:bug-mute-rules />
+
     <livewire:notary-bulk-actions/>
 
     @php

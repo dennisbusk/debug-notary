@@ -140,6 +140,15 @@
                         </div>
                     </div>
 
+                    <livewire:bug-mute-rules
+                        :source-message="$bug->message"
+                        :source-user-id="$bug->user_id"
+                        :source-user-role="$bug->user_role"
+                        :source-file="$bug->file"
+                        :source-line="$bug->line"
+                        :key="'bug-mute-rules-'.$bug->id"
+                    />
+
                     @if($bug->stack_trace)
                         <div class="space-y-2" x-data="{ showTrace: false }">
                             <button x-on:click="showTrace = !showTrace" class="flex items-center text-xs text-indigo-600 hover:text-indigo-500 font-bold uppercase tracking-wider transition-colors">

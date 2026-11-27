@@ -6,6 +6,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Dennisbusk\DebugNotary\Facades\DebugNotary;
 use Dennisbusk\DebugNotary\Http\Concerns\AuthorizesDebugNotaryAccess;
+use Dennisbusk\DebugNotary\Models\BugMuteRule;
 use Dennisbusk\DebugNotary\Models\RecordedBug;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -57,6 +58,12 @@ class DebugNotaryController extends Controller
             $line = $data['line'] ?? 0;
             $severity = $data['severity'] ?? 'error';
             $browserData = $data['browser_data'] ?? [];
+            $userContext = DebugNotary::resolveUserContext();
+
+            if (BugMuteRule::matches($message, $file, $line, $userContext)) {
+                return response()->json(['success' => true]);
+            }
+
             $hash = RecordedBug::generateHash($message, $file, $line);
 
             $bug = RecordedBug::firstOrNew(['hash' => $hash]);
@@ -70,7 +77,6 @@ class DebugNotaryController extends Controller
                 $bug->severity = $severity;
             }
 
-            $userContext = DebugNotary::resolveUserContext();
             $bug->url = $data['url'] ?? $request->fullUrl();
             $bug->last_seen_at = now();
             $bug->count += 1;
@@ -143,6 +149,13 @@ class DebugNotaryController extends Controller
             $browserData = json_decode($browserData, true);
         }
 
+        $userContext = DebugNotary::resolveUserContext();
+        $message = __('debug-notary::messages.manual_log', ['note' => $note]);
+
+        if (BugMuteRule::matches($message, 'browser', 0, $userContext)) {
+            return response()->json(['success' => true]);
+        }
+
         $screenshotPath = null;
         $screenshotBase64 = null;
         $storageMode = config('debug-notary.screenshot_storage', 'base64');
@@ -177,13 +190,12 @@ class DebugNotaryController extends Controller
             }
         }
 
-        $userContext = DebugNotary::resolveUserContext();
         $userId = (! empty($userContext['user_id'])) ? $userContext['user_id'] : null;
         $userRole = (! empty($userContext['user_role'])) ? (string) $userContext['user_role'] : null;
 
         $bug = RecordedBug::create([
             'log_type' => 'notary',
-            'message' => __('debug-notary::messages.manual_log', ['note' => $note]),
+            'message' => $message,
             'user_note' => $note,
             'tags' => $tags,
             'url' => $url,

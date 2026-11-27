@@ -3,6 +3,7 @@
 namespace Dennisbusk\DebugNotary\Listeners;
 
 use Dennisbusk\DebugNotary\Facades\DebugNotary;
+use Dennisbusk\DebugNotary\Models\BugMuteRule;
 use Dennisbusk\DebugNotary\Models\RecordedBug;
 use Illuminate\Log\Events\MessageLogged;
 use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
@@ -70,6 +71,11 @@ class LogMessageListener
             $stackTrace = $e->getTraceAsString();
         }
 
+        $userContext = DebugNotary::resolveUserContext();
+        if (BugMuteRule::matches($message, $file, $line, $userContext)) {
+            return;
+        }
+
         $hash = md5($message.$file.$line);
 
         // Find eksisterende bug for at tælle op, eller opret ny
@@ -97,7 +103,6 @@ class LogMessageListener
         $bug->browser_data = DebugNotary::maskData($context);
 
         // Brug centraliseret bruger-context logik
-        $userContext = DebugNotary::resolveUserContext();
         $bug->user_id = ! empty($userContext['user_id']) ? $userContext['user_id'] : null;
         $bug->user_role = ! empty($userContext['user_role']) ? $userContext['user_role'] : null;
 

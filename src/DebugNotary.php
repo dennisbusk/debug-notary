@@ -6,6 +6,7 @@ use App\Models\User;
 use Dennisbusk\DebugNotary\Http\Controllers\DebugNotaryController;
 use Dennisbusk\DebugNotary\Jobs\NotifyBugJob;
 use Dennisbusk\DebugNotary\Mail\BugRecordedMail;
+use Dennisbusk\DebugNotary\Models\BugMuteRule;
 use Dennisbusk\DebugNotary\Models\RecordedBug;
 use Dennisbusk\DebugNotary\Models\RecordedBugMessage;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
@@ -200,30 +201,43 @@ class DebugNotary
         $severity = $options['severity'] ?? 'error';
         $context = $options['context'] ?? [];
         $logType = $options['log_type'] ?? 'manual';
+        $file = (string) ($options['file'] ?? 'unknown');
+        $line = isset($options['line']) ? (int) $options['line'] : 0;
+        $userContext = $options['user_context'] ?? $this->resolveUserContext();
+        $userContext = is_array($userContext) ? $userContext : [];
 
         // Prepare central payload
         $payload = [
             'log_type' => $logType,
             'message' => $message,
             'severity' => $severity,
-            'file' => $options['file'] ?? 'unknown',
-            'line' => $options['line'] ?? 0,
+            'file' => $file,
+            'line' => $line,
             'stack_trace' => $options['stack_trace'] ?? null,
             'url' => $options['url'] ?? request()->fullUrl(),
             'screenshot' => $options['screenshot'] ?? null,
             'attachment' => $options['attachment'] ?? null,
             'attachment_name' => $options['attachment_name'] ?? null,
             'browser_data' => $this->maskData($context),
-            'user_context' => $options['user_context'] ?? $this->resolveUserContext(),
+            'user_context' => $userContext,
             'note' => $options['note'] ?? null,
             'tags' => $options['tags'] ?? [],
         ];
+
+        if (BugMuteRule::matches($message, $file, $line, $userContext)) {
+            return;
+        }
 
         // Send to central if enabled
         $centralId = $this->sendToCentral($payload);
 
         // Also log locally but tell it NOT to send to central again
-        $this->log($severity, $message, array_merge($context, ['_no_central' => true, 'log_type' => $logType]));
+        $this->log(
+            $severity,
+            $message,
+            array_merge($context, ['_no_central' => true, 'log_type' => $logType]),
+            ['file' => $file, 'line' => $line, 'user_context' => $userContext]
+        );
 
         if ($centralId) {
             $hash = RecordedBug::generateHash($message, $payload['file'], $payload['line']);
@@ -283,6 +297,16 @@ class DebugNotary
         $apiKey = config('debug-notary.central.api_key');
 
         if (! $url || ! $apiKey) {
+            return null;
+        }
+
+        $userContext = $payload['user_context'] ?? $this->resolveUserContext();
+        $userContext = is_array($userContext) ? $userContext : [];
+        $message = isset($payload['message']) ? (string) $payload['message'] : '';
+        $file = isset($payload['file']) ? (string) $payload['file'] : null;
+        $line = isset($payload['line']) && is_numeric($payload['line']) ? (int) $payload['line'] : null;
+
+        if (BugMuteRule::matches($message, $file, $line, $userContext)) {
             return null;
         }
 
@@ -734,7 +758,7 @@ class DebugNotary
     /**
      * Internal log method.
      */
-    protected function log(string $severity, string $message, array $context = []): void
+    protected function log(string $severity, string $message, array $context = [], ?array $reportMetadata = null): void
     {
         try {
             if (! config('debug-notary.enabled')) {
@@ -751,8 +775,15 @@ class DebugNotary
             $backtrace = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 3);
             $caller = $backtrace[2] ?? ($backtrace[1] ?? null);
 
-            $file = $caller['file'] ?? 'unknown';
-            $line = $caller['line'] ?? 0;
+            $file = $reportMetadata['file'] ?? ($caller['file'] ?? 'unknown');
+            $line = $reportMetadata['line'] ?? ($caller['line'] ?? 0);
+            $userContext = $reportMetadata['user_context'] ?? $this->resolveUserContext();
+            $userContext = is_array($userContext) ? $userContext : [];
+
+            if (BugMuteRule::matches($message, $file, (int) $line, $userContext)) {
+                return;
+            }
+
             $hash = RecordedBug::generateHash($message, $file, $line);
 
             $bug = RecordedBug::firstOrNew(['hash' => $hash]);
@@ -764,8 +795,6 @@ class DebugNotary
                 $bug->line = $line;
                 $bug->log_type = $context['log_type'] ?? 'system';
             }
-
-            $userContext = $this->resolveUserContext();
 
             $bug->severity = $severity;
             $bug->url = request()->fullUrl();
