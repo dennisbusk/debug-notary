@@ -251,6 +251,37 @@ Route::middleware(['auth', 'can:admin'])->group(function () {
 
 ---
 
+### 🧪 Browser Submission Verification
+
+Run the standalone package checks from the package root:
+
+```bash
+php tests/BrowserSubmissionRegressionTest.php
+php tests/AccessAuthorizationSmokeTest.php
+php tests/AccessAuthorizationRegressionTest.php
+php tests/BugMuteRuleIntegrationTest.php
+```
+
+The browser submission regression executes the component's JavaScript using mocked browser APIs and requires `node` on `PATH`. It makes no HTTP requests and verifies the POST URLs, CSRF headers, payloads, and screenshot success/failure state. These package-level checks do not verify route registration, session/CSRF behavior, or redirects in a consuming Laravel application.
+
+#### Isolated Host Verification Before Release
+
+Run host-level checks in a disposable Laravel application with a temporary database and storage, and fake mail, queues, and outbound HTTP. Verify that invalid multipart input with `Accept: application/json` returns JSON 422 without a `Location` header; a valid screenshot and attachment produce the expected record and stored files; the captured central payload is correct; and CSRF rejection, mute rules, deduplication, and dashboard access remain intact. Confirm that GET never creates a report, but do not assume a fixed GET status because the dashboard has a wildcard detail route. Never use a live service or send real reports, notifications, or central requests as test effects.
+
+This package repository does not include a bootable Laravel host, so those HTTP-level checks are not run here and remain required before release. In the host application, inspect the effective route and middleware with:
+
+```bash
+php artisan route:list --name=debug-notary.store -vv
+```
+
+Confirm the effective URI includes the configured `debug-notary.route_prefix`, the action accepts POST, and the expected reporting middleware is attached. If route caching is used, diagnose cached routes in the isolated host and refresh them through that application's normal deployment process; do not change production route or proxy configuration as part of this package fix.
+
+#### Redirect and Published View Troubleshooting
+
+If the problem persists, capture an anonymized browser Network trace with the full redirect chain visible. Record each request's URL, method, status, `Location`, final URL, `Accept` and response `Content-Type`, plus whether the initiator is the package's fetch call or direct navigation. Remove cookies, CSRF values, report contents, user data, and other secrets before sharing the trace. `fetch` follows redirects by default; the component rejects a final redirected response and keeps the report available, but a redirect may occur after the server has already stored the POST. Check persistence before retrying so a saved report is not duplicated, and investigate canonical host/scheme redirects or custom middleware if `response.redirected` is true.
+
+Also check for a published component override at `resources/views/vendor/debug-notary/components/notary-button.blade.php`. It can supersede the package view and must receive the same fix or be removed; refresh compiled views through the host application's normal deployment process after changing it. Before release, retain the previous package version and a copy of any published override so both can be restored together if rollback is needed.
+
 ### 🔒 Security & GDPR
 
 Debug Notary is built with data protection in mind. For a full overview, please see our [SECURITY.md](SECURITY.md) file.

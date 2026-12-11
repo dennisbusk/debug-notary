@@ -113,7 +113,7 @@
 
                 try {
                     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
-                    fetch('{{ route('debug-notary.store') }}', {
+                    fetch('{{ route('debug-notary.store', [], false) }}', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -149,7 +149,7 @@
 
                 try {
                     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || '{{ csrf_token() }}';
-                    fetch('{{ route('debug-notary.store') }}', {
+                    fetch('{{ route('debug-notary.store', [], false) }}', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -265,22 +265,36 @@
                         formData.append('attachment', this.attachmentFile);
                     }
 
-                    const response = await fetch('{{ route('debug-notary.store') }}', {
+                    const response = await fetch('{{ route('debug-notary.store', [], false) }}', {
                         method: 'POST',
                         headers: {
-                            ...(csrfToken ? {'X-CSRF-TOKEN': csrfToken} : {})
+                            ...(csrfToken ? {'X-CSRF-TOKEN': csrfToken} : {}),
+                            'Accept': 'application/json'
                         },
                         body: formData
                     });
 
-                    if (response.ok) {
-                        this.isOpen = false;
-                        alert('{{ __('debug-notary::messages.alert_submit_success') }}');
-                        if (this.screenshotUrl) {
-                            URL.revokeObjectURL(this.screenshotUrl);
-                        }
-                    } else {
+                    if (response.redirected || !response.ok) {
                         alert('{{ __('debug-notary::messages.alert_submit_error') }}');
+                        return;
+                    }
+
+                    const contentType = response.headers.get('Content-Type') || '';
+                    if (!contentType.toLowerCase().includes('application/json')) {
+                        alert('{{ __('debug-notary::messages.alert_submit_error') }}');
+                        return;
+                    }
+
+                    const result = await response.json();
+                    if (!result || result.success !== true) {
+                        alert('{{ __('debug-notary::messages.alert_submit_error') }}');
+                        return;
+                    }
+
+                    this.isOpen = false;
+                    alert('{{ __('debug-notary::messages.alert_submit_success') }}');
+                    if (this.screenshotUrl) {
+                        URL.revokeObjectURL(this.screenshotUrl);
                     }
                 } catch (e) {
                     console.error('Submission failed', e);
