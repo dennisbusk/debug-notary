@@ -13,6 +13,8 @@ class BugMuteRules extends Component
 {
     use AuthorizesDebugNotaryAccess;
 
+    protected $listeners = ['bulkMuteRulesCreated' => '$refresh'];
+
     public string $type = BugMuteRule::TYPE_MESSAGE;
 
     public string $value = '';

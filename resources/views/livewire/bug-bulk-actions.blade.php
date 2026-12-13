@@ -1,4 +1,7 @@
 <div>
+    @if($createdMuteRuleCount !== null)
+        <p role="status" class="mb-4 text-sm text-green-700 dark:text-green-300">{{ __('debug-notary::messages.bulk_mute_created', ['count' => $createdMuteRuleCount]) }}</p>
+    @endif
     @if(count($selected) > 0 || $allMatchingSelected)
         <div class="mb-4 space-y-3">
             @if(!$allMatchingSelected && count($selected) > 0)
@@ -24,6 +27,9 @@
             @endif
 
             <div class="flex items-center gap-2">
+                <button type="button" wire:click="openMuteDialog" class="px-4 py-2 rounded-md bg-indigo-600 text-white text-sm">
+                    {{ __('debug-notary::messages.mute_rule_create') }}
+                </button>
                 <button type="button"
                         wire:click="deleteSelected"
                         wire:confirm="{{ __('debug-notary::messages.confirm_delete', ['count' => $allMatchingSelected ? 'all' : count($selected)]) }}"
@@ -38,6 +44,31 @@
                     @endif
                 </button>
             </div>
+            @if($showMuteDialog)
+                <dialog wire:key="bulk-mute-dialog" x-data x-init="$el.showModal()" wire:cancel.prevent="$set('showMuteDialog', false)"
+                        aria-labelledby="bulk-mute-title" class="m-auto w-full max-w-md rounded-xl p-5 shadow-xl backdrop:bg-black/50 dark:bg-gray-800 dark:text-white">
+                    <form wire:submit.prevent="createMuteRules" class="space-y-4">
+                        <h2 id="bulk-mute-title" class="font-bold">{{ __('debug-notary::messages.mute_rule_create') }}</h2>
+                        <p class="text-sm">{{ __('debug-notary::messages.bulk_mute_help') }}</p>
+                        <label class="block text-sm">
+                            {{ __('debug-notary::messages.mute_rule_type') }}
+                            <select wire:model="muteType" required class="block w-full rounded-md dark:bg-gray-700">
+                                <option value="">{{ __('debug-notary::messages.bulk_mute_choose_type') }}</option>
+                                @foreach(['message', 'user', 'file', 'role'] as $type)
+                                    <option value="{{ $type }}">{{ __('debug-notary::messages.mute_rule_'.$type) }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        @error('muteType') <p role="alert" class="text-sm text-red-600">{{ $message }}</p> @enderror
+                        <div class="flex justify-end gap-3">
+                            <button type="button" wire:click="$set('showMuteDialog', false)">{{ __('debug-notary::messages.bulk_mute_cancel') }}</button>
+                            <button type="submit" wire:loading.attr="disabled" class="px-4 py-2 rounded-md bg-indigo-600 text-white">
+                                {{ __('debug-notary::messages.bulk_mute_submit') }}
+                            </button>
+                        </div>
+                    </form>
+                </dialog>
+            @endif
         </div>
     @endif
 </div>

@@ -2,6 +2,7 @@
 
 use Dennisbusk\DebugNotary\DebugNotary as DebugNotaryService;
 use Dennisbusk\DebugNotary\Http\Controllers\DebugNotaryController;
+use Dennisbusk\DebugNotary\Http\Livewire\BugBulkActions;
 use Dennisbusk\DebugNotary\Http\Livewire\BugMuteRules;
 use Dennisbusk\DebugNotary\Listeners\LogMessageListener;
 use Dennisbusk\DebugNotary\Models\BugMuteRule;
@@ -101,7 +102,16 @@ if (! class_exists(\Illuminate\Log\Events\MessageLogged::class)) {
 }
 
 if (! class_exists(\Livewire\Component::class, false)) {
-    eval('namespace Livewire; abstract class Component {}');
+    eval('namespace Livewire; abstract class Component {
+        public array $errors = [];
+        public function resetValidation($key) { unset($this->errors[$key]); }
+        public function addError($key, $message) { $this->errors[$key] = $message; }
+        public function reset(...$keys) {
+            $defaults = (new \\ReflectionClass($this))->getDefaultProperties();
+            foreach ($keys as $key) { $this->{$key} = $defaults[$key]; }
+        }
+        public function emit($event) {}
+    }');
 }
 
 final class BugMuteTestDebugNotary extends DebugNotaryService
@@ -270,6 +280,34 @@ try {
 }
 $assert($authorizationDenied, 'a Livewire mute-rule action rechecks dashboard access');
 $testAuthenticatedUser->role->slug = 'support';
+
+$selectedBug = RecordedBug::create(['message' => 'Import timeout', 'file' => 'Import.php', 'line' => 42, 'user_id' => 17, 'user_role' => 'support', 'status' => 'open']);
+$duplicateBug = RecordedBug::create(['message' => 'Import timeout', 'file' => 'Import.php', 'line' => 42, 'user_id' => 17, 'user_role' => 'support', 'status' => 'open']);
+RecordedBug::create(['message' => 'Missing context', 'status' => 'open']);
+RecordedBug::create(['message' => 'Unselected', 'user_role' => 'admin', 'severity' => 'error']);
+$bulk = new BugBulkActions;
+$bulk->boot();
+$bulk->updateSelection([$selectedBug->id, $duplicateBug->id], false, []);
+$bulk->muteType = 'invalid';
+$bulk->createMuteRules();
+$assert(isset($bulk->errors['muteType']) && BugMuteRule::count() === 0, 'invalid bulk rule types write nothing');
+foreach (['message', 'user', 'file', 'role'] as $type) {
+    $bulk->openMuteDialog();
+    $assert($bulk->showMuteDialog && $bulk->muteType === '', 'bulk dialog requires choosing a type');
+    $bulk->muteType = $type;
+    $bulk->createMuteRules();
+    $assert(! $bulk->showMuteDialog && $bulk->createdMuteRuleCount === 1, 'bulk creation deduplicates '.$type.' rules');
+}
+$assert(BugMuteRule::matches('Import timeout', null, null, []) && ! BugMuteRule::matches('Import timeout again', null, null, []), 'bulk message matching is exact');
+$assert(BugMuteRule::matches('', 'Import.php', 42, []) && ! BugMuteRule::matches('', 'Import.php', 43, []), 'bulk file matching keeps the line');
+$assert(BugMuteRule::matches('', null, null, ['user_id' => 17]) && BugMuteRule::matches('', null, null, ['user_role' => 'support']), 'bulk user and role rules match saved context');
+$bulk->updateSelection([], true, ['severity' => 'medium']);
+$bulk->muteType = 'role';
+$bulk->createMuteRules();
+$assert($bulk->createdMuteRuleCount === 0 && ! BugMuteRule::matches('', null, null, ['user_role' => 'admin']), 'bulk filtered selection skips empty, duplicate and excluded roles');
+$assert(RecordedBug::count() === 4 && $selectedBug->fresh()->count === 1, 'bulk muting preserves recorded bugs');
+$clearRules();
+$clearBugs();
 
 $createRule(BugMuteRule::TYPE_MESSAGE, 'Full database timeout', 'exact');
 $assert(BugMuteRule::matches('Full database timeout', null, null, []), 'message rules match exact messages');

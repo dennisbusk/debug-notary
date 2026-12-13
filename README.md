@@ -219,6 +219,8 @@ Create and manage mute rules from the bug list or a bug's detail page. Each rule
 * **File:** match the exact file path, optionally restricted to one line.
 * **Role:** match the exact role supplied by the user-context resolver.
 
+To create rules in bulk, select bugs in the list, click **Create mute rule**, and choose the criterion. Bulk rules use exact values from the selection (including the stored line for file rules when available). Empty values and identical active rules are skipped.
+
 Mute rules apply to new matching reports before they are stored, counted, notified, or sent to DebugCentral. Existing recorded bugs and their history are left unchanged. You can disable a rule temporarily or delete it; dashboard access control also protects mute-rule management.
 
 #### Localization
