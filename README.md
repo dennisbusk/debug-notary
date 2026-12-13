@@ -221,7 +221,9 @@ Create and manage mute rules from the bug list or a bug's detail page. Each rule
 
 To create rules in bulk, select bugs in the list, click **Create mute rule**, and choose the criterion. Bulk rules use exact values from the selection (including the stored line for file rules when available). Empty values and identical active rules are skipped.
 
-Mute rules apply to new matching reports before they are stored, counted, notified, or sent to DebugCentral. Existing recorded bugs and their history are left unchanged. You can disable a rule temporarily or delete it; dashboard access control also protects mute-rule management.
+For message rules, choose **Wildcard (*)** to match the entire message with `*` standing for zero or more characters, for example `The route * could not be found`. Other characters are literal and matching is case-sensitive.
+
+Mute rules apply to new matching reports before they are stored, counted, notified, or sent to DebugCentral. Active rules also hide matching incidents from the dashboard list without deleting their history. Disabling or deleting a rule restores visibility unless another active rule still matches. The collapsed **Mute rules** panel is below the incident list, and dashboard access control protects rule management.
 
 #### Localization
 

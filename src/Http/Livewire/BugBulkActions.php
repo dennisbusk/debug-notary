@@ -96,6 +96,14 @@ class BugBulkActions extends Component
         } else {
             $this->emit('bulkMuteRulesCreated');
         }
+        if ($count > 0) {
+            $this->reset('selected', 'allMatchingSelected');
+            if (method_exists($this, 'dispatch')) {
+                $this->dispatch('muteRulesChanged');
+            } else {
+                $this->emit('muteRulesChanged');
+            }
+        }
     }
 
     protected $listeners
@@ -149,7 +157,7 @@ class BugBulkActions extends Component
             return;
         }
 
-        $count = RecordedBug::whereIn('id', $this->selected)->delete();
+        $count = BugMuteRule::excludeMuted(RecordedBug::whereIn('id', $this->selected))->delete();
         if (method_exists($this, 'dispatch')) {
             $this->dispatch('bugsDeleted');
         } elseif (method_exists($this, 'emit')) {
@@ -176,7 +184,7 @@ class BugBulkActions extends Component
 
     protected function matchingBugs()
     {
-        return RecordedBug::query()
+        $query = RecordedBug::query()
             ->when($this->filters['search'] ?? null, function ($query, $search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('message', 'like', '%'.$search.'%')
@@ -196,6 +204,8 @@ class BugBulkActions extends Component
             ->when($this->filters['status'] ?? null, function ($query, $status) {
                 $query->where('status', $status);
             });
+
+        return BugMuteRule::excludeMuted($query);
     }
 
     public function render()

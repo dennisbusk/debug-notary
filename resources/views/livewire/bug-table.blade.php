@@ -126,8 +126,6 @@
         </div>
     @endif
 
-    <livewire:bug-mute-rules />
-
     <livewire:notary-bulk-actions/>
 
     @php
@@ -203,5 +201,10 @@
     <div class="mt-4">
         {{ $bugs->links() }}
     </div>
+
+    <details class="mt-6" wire:ignore.self>
+        <summary class="cursor-pointer font-semibold">{{ __('debug-notary::messages.mute_rules') }}</summary>
+        <livewire:bug-mute-rules />
+    </details>
 
 </div>

@@ -5,6 +5,7 @@ namespace Dennisbusk\DebugNotary\Http\Livewire;
 use Dennisbusk\DebugNotary\Enums\BugSeverity;
 use Dennisbusk\DebugNotary\Enums\BugStatus;
 use Dennisbusk\DebugNotary\Http\Concerns\AuthorizesDebugNotaryAccess;
+use Dennisbusk\DebugNotary\Models\BugMuteRule;
 use Dennisbusk\DebugNotary\Models\RecordedBug;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +44,7 @@ class BugTable extends Component
             'bugDeleted' => '$refresh',
             'statusUpdated' => '$refresh',
             'bugsDeleted' => 'onBugsDeleted',
+            'muteRulesChanged' => 'onMuteRulesChanged',
             'selectAllMatching' => 'selectAllMatching',
             'clearSelection' => 'clearSelection',
             'toggleSelect' => 'toggleSelect',
@@ -69,6 +71,12 @@ class BugTable extends Component
         $this->reset(['selected', 'selectAll', 'allMatchingSelected']);
         $this->dispatchSelectionUpdated();
         $this->render();
+    }
+
+    public function onMuteRulesChanged(): void
+    {
+        $this->resetPage();
+        $this->clearSelection();
     }
 
     public function updatingSearch()
@@ -165,7 +173,7 @@ class BugTable extends Component
 
     public function baseQuery()
     {
-        return RecordedBug::query()
+        $query = RecordedBug::query()
             ->when($this->search, function ($query) {
                 $query->where(function ($q) {
                     $q->where('message', 'like', '%'.$this->search.'%')
@@ -185,6 +193,8 @@ class BugTable extends Component
             ->when($this->status, function ($query) {
                 $query->where('status', $this->status);
             });
+
+        return BugMuteRule::excludeMuted($query);
     }
 
     public function getBugsProperty()

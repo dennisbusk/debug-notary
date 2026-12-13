@@ -292,6 +292,7 @@ $bulk->muteType = 'invalid';
 $bulk->createMuteRules();
 $assert(isset($bulk->errors['muteType']) && BugMuteRule::count() === 0, 'invalid bulk rule types write nothing');
 foreach (['message', 'user', 'file', 'role'] as $type) {
+    $bulk->updateSelection([$selectedBug->id, $duplicateBug->id], false, []);
     $bulk->openMuteDialog();
     $assert($bulk->showMuteDialog && $bulk->muteType === '', 'bulk dialog requires choosing a type');
     $bulk->muteType = $type;
@@ -306,6 +307,23 @@ $bulk->muteType = 'role';
 $bulk->createMuteRules();
 $assert($bulk->createdMuteRuleCount === 0 && ! BugMuteRule::matches('', null, null, ['user_role' => 'admin']), 'bulk filtered selection skips empty, duplicate and excluded roles');
 $assert(RecordedBug::count() === 4 && $selectedBug->fresh()->count === 1, 'bulk muting preserves recorded bugs');
+$clearRules();
+$clearBugs();
+
+$wildcard = BugMuteRule::create([
+    'type' => BugMuteRule::TYPE_MESSAGE,
+    'value' => 'The route * could not be found',
+    'match_mode' => 'wildcard',
+    'is_active' => true,
+]);
+$hiddenBug = RecordedBug::create(['message' => 'The route /partners could not be found']);
+$visibleBug = RecordedBug::create(['message' => 'The route /partners could not be found yesterday']);
+$assert(BugMuteRule::matches($hiddenBug->message, null, null, []), 'wildcard matches the whole message');
+$assert(BugMuteRule::matches('The route  could not be found', null, null, []), 'wildcard matches empty text');
+$assert(! BugMuteRule::matches('Warning: '.$hiddenBug->message, null, null, []), 'wildcard requires the literal prefix');
+$assert(BugMuteRule::excludeMuted(RecordedBug::query())->pluck('id')->all() === [$visibleBug->id], 'active rules hide historical matches before pagination');
+$wildcard->update(['is_active' => false]);
+$assert(BugMuteRule::excludeMuted(RecordedBug::query())->count() === 2, 'disabling a rule restores visibility without data loss');
 $clearRules();
 $clearBugs();
 

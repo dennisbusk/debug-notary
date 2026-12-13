@@ -98,7 +98,7 @@ class BugMuteRules extends Component
                 BugMuteRule::TYPE_ROLE,
             ])],
             'value' => ['required', 'string', 'max:10000'],
-            'matchMode' => ['required_if:type,message', Rule::in(['exact', 'contains'])],
+            'matchMode' => ['required_if:type,message', Rule::in(['exact', 'contains', 'wildcard'])],
             'line' => ['nullable', 'integer', 'min:0'],
         ]);
 
@@ -116,6 +116,7 @@ class BugMuteRules extends Component
         $this->line = null;
         $this->resetValidation();
         session()->flash('muteRuleMessage', __('debug-notary::messages.mute_rule_created'));
+        $this->notifyRulesChanged();
     }
 
     public function toggleRule(int $ruleId): void
@@ -129,6 +130,7 @@ class BugMuteRules extends Component
         $rule = BugMuteRule::findOrFail($ruleId);
         $rule->update(['is_active' => ! $rule->is_active]);
         session()->flash('muteRuleMessage', __('debug-notary::messages.mute_rule_updated'));
+        $this->notifyRulesChanged();
     }
 
     public function deleteRule(int $ruleId): void
@@ -141,6 +143,16 @@ class BugMuteRules extends Component
 
         BugMuteRule::findOrFail($ruleId)->delete();
         session()->flash('muteRuleMessage', __('debug-notary::messages.mute_rule_deleted'));
+        $this->notifyRulesChanged();
+    }
+
+    private function notifyRulesChanged(): void
+    {
+        if (method_exists($this, 'dispatch')) {
+            $this->dispatch('muteRulesChanged');
+        } else {
+            $this->emit('muteRulesChanged');
+        }
     }
 
     public function render()

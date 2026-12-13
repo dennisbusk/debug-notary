@@ -36,6 +36,7 @@
                     {{ __('debug-notary::messages.mute_rule_match_mode') }}
                     <select wire:model="matchMode" class="mt-1 block w-full rounded-md border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-sm dark:text-white">
                         <option value="contains">{{ __('debug-notary::messages.mute_rule_contains') }}</option>
+                        <option value="wildcard">{{ __('debug-notary::messages.mute_rule_wildcard') }}</option>
                         <option value="exact">{{ __('debug-notary::messages.mute_rule_exact') }}</option>
                     </select>
                     @error('matchMode') <span class="text-red-600">{{ $message }}</span> @enderror
